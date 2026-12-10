@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * AutoClean v2 — تنظيف تلقائي كامل: يضغط «التخزين» و«مسح البيانات» (شاومي) و«مسح ذاكرة التخزين المؤقت» و«موافق» بنفسه.
+ * AutoClean v3 — تنظيف تلقائي كامل: يضغط «التخزين» و«مسح البيانات» (شاومي) و«مسح ذاكرة التخزين المؤقت» و«موافق» بنفسه.
  * JS: Droid.call('com.apkstudio.shell.AutoClean', 'enabled' | 'start' json | 'status' | 'stop' | 'setWords' json)
  * حماية: لا يؤكد أي نافذة تذكر «جميع البيانات» أو الحسابات؛ يؤكد فقط ما يخص الكاش.
  */
@@ -38,6 +38,8 @@ public class AutoClean extends AccessibilityService {
     static String[] MENU = {"مسح البيانات", "محو البيانات", "Clear data", "Manage space"};
     static String[] CONFIRM = {"موافق", "حسنًا", "حسنا", "تأكيد", "OK", "Confirm"};
     static String[] CACHE_HINT = {"مؤقت", "مؤقّت", "cache"};
+    static String[] WIPE = {"نهائي", "سيتم حذف", "بيانات التطبيق", "جميع البيانات", "all data", "permanently"};
+    static String[] CANCEL = {"إلغاء", "الغاء", "Cancel"};
     static String[] DANGER = {"جميع البيانات", "كل البيانات", "all data", "الحسابات", "accounts"};
 
     final Handler h = new Handler(Looper.getMainLooper());
@@ -82,6 +84,8 @@ public class AutoClean extends AccessibilityService {
             if (o.has("cache")) CACHE = arr(o.getJSONArray("cache"));
             if (o.has("menu")) MENU = arr(o.getJSONArray("menu"));
             if (o.has("confirm")) CONFIRM = arr(o.getJSONArray("confirm"));
+            if (o.has("wipe")) WIPE = arr(o.getJSONArray("wipe"));
+            if (o.has("cancel")) CANCEL = arr(o.getJSONArray("cancel"));
             return "ok";
         } catch (Exception e) { return "bad-json"; }
     }
@@ -139,6 +143,8 @@ public class AutoClean extends AccessibilityService {
         if (r == null) { h.postDelayed(tick, 600); return; }
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         collect(r, all, 0);
+        // نافذة حذف كل البيانات لا تذكر الكاش: نضغط «إلغاء» فورًا ونكمل، ولا نؤكدها أبدًا
+        if (!"open".equals(step) && has(all, WIPE) && !has(all, CACHE_HINT) && click(all, CANCEL)) { t("ألغى نافذة حذف البيانات"); done("fail"); return; }
         switch (step) {
             case "open":
                 if (click(all, CACHE)) afterCache();
